@@ -1,0 +1,106 @@
+{
+  "source_files": [
+    {
+      "original": "Experiments/lq_qfs_dcs_cqsm.py",
+      "repository_path": "comparison_uniform_irregular/lq_qfs_dcs_cqsm.py",
+      "source_sha256": "6296d01ebb860123c5951b60a3036e5feddebf10cffbac7712e897cb002092ee",
+      "published_sha256": "6296d01ebb860123c5951b60a3036e5feddebf10cffbac7712e897cb002092ee",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/run_experiments.py",
+      "repository_path": "controlled_holding_time/run_experiments.py",
+      "source_sha256": "1362beb36416bd1a4f69427eb10c8814e5673599a05c3c1bdd888eb66f0641a5",
+      "published_sha256": "1362beb36416bd1a4f69427eb10c8814e5673599a05c3c1bdd888eb66f0641a5",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/math_utils.py",
+      "repository_path": "controlled_holding_time/math_utils.py",
+      "source_sha256": "f194785c23dc563b48f42b277b59b0581f96379e2887d7b289deb8e9b0946cb4",
+      "published_sha256": "f194785c23dc563b48f42b277b59b0581f96379e2887d7b289deb8e9b0946cb4",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/summarize.py",
+      "repository_path": "controlled_holding_time/summarize.py",
+      "source_sha256": "78467195cb54be5085640eeb07d8f3538b56d36f41f202eac74b5caee088b7a4",
+      "published_sha256": "78467195cb54be5085640eeb07d8f3538b56d36f41f202eac74b5caee088b7a4",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/requirements.txt",
+      "repository_path": "controlled_holding_time/requirements.txt",
+      "source_sha256": "a86b083a962955c8d38fd2fe839953fc6c312dde3550a91ad36c0ef22a68f194",
+      "published_sha256": "a86b083a962955c8d38fd2fe839953fc6c312dde3550a91ad36c0ef22a68f194",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/README.md",
+      "repository_path": "controlled_holding_time/README.md",
+      "source_sha256": "7d090bb1733a832daad66553b209ddb174e163aa57e1c4269d0ed4e7b390f73c",
+      "published_sha256": "a1170703f9458c95fe42de49641368330f6b96b8d85130a28264060c4476d4ed",
+      "modified_for_publication": true,
+      "change": "English publication documentation; core experiment code unchanged."
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/test_math_utils.py",
+      "repository_path": "controlled_holding_time/test_math_utils.py",
+      "source_sha256": "839c0a8a4e5415017b57e233605e8d2efc86392388702a26553752ec8289aa67",
+      "published_sha256": "839c0a8a4e5415017b57e233605e8d2efc86392388702a26553752ec8289aa67",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/test_protocol.py",
+      "repository_path": "controlled_holding_time/test_protocol.py",
+      "source_sha256": "bf759e0a98969e8b825a5c1da1ec4ade7d041147238ebcac09033a1d5ac00dad",
+      "published_sha256": "bf759e0a98969e8b825a5c1da1ec4ade7d041147238ebcac09033a1d5ac00dad",
+      "modified_for_publication": false
+    },
+    {
+      "original": "Experiments/lq_temporal_robustness/test_reporting.py",
+      "repository_path": "controlled_holding_time/test_reporting.py",
+      "source_sha256": "41a838a2959a097268f573d31d2e43ab839173387324b1cf76b10ca5a4798934",
+      "published_sha256": "41a838a2959a097268f573d31d2e43ab839173387324b1cf76b10ca5a4798934",
+      "modified_for_publication": false
+    }
+  ],
+  "controlled_study_config": {
+    "dt": 0.1,
+    "total_time": 10000.0,
+    "checkpoints": 101,
+    "lambda_base": 0.1,
+    "beta": 1.0,
+    "tau": 0.05,
+    "critic_lr": 0.01,
+    "actor_lr": 0.01,
+    "sigma_A": 5.0,
+    "sigma_q_floor": 0.2,
+    "ema_decay": 0.98,
+    "critic_grad_clip": 20.0,
+    "actor_grad_clip": 20.0,
+    "score_target_clip": 100.0,
+    "critic_parameter_bound": 10000.0,
+    "score_log_precision_bound": 10.0,
+    "score_linear_bound": 50.0,
+    "eval_episodes": 20,
+    "eval_horizon": 20.0,
+    "eval_burn_in": 5.0,
+    "eval_snapshots": 5,
+    "eval_tail_fraction": 0.2
+  },
+  "controlled_study_config_hash": "9c741ff05dbb8524f7f00aa880b1dc2ee598b0f7818d519d8479d3ab06e860a9",
+  "controlled_study_sources": {
+    "run_experiments.py": "1362beb36416bd1a4f69427eb10c8814e5673599a05c3c1bdd888eb66f0641a5",
+    "math_utils.py": "f194785c23dc563b48f42b277b59b0581f96379e2887d7b289deb8e9b0946cb4",
+    "summarize.py": "78467195cb54be5085640eeb07d8f3538b56d36f41f202eac74b5caee088b7a4",
+    "requirements.txt": "a86b083a962955c8d38fd2fe839953fc6c312dde3550a91ad36c0ef22a68f194"
+  },
+  "excluded": [
+    "raw result directories",
+    "manuscript files",
+    "editorial letters",
+    "IDE settings",
+    "operating-system metadata"
+  ]
+}

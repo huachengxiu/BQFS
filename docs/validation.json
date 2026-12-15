@@ -1,0 +1,16 @@
+{
+  "unit_tests_passed": 17,
+  "comparison_reporting_tests": 4,
+  "controlled_protocol_math_reporting_tests": 13,
+  "legacy_runner_byte_identical_to_original": true,
+  "controlled_core_matches_completed_experiment_manifest": true,
+  "controlled_config_hash": "9c741ff05dbb8524f7f00aa880b1dc2ee598b0f7818d519d8479d3ab06e860a9",
+  "short_execution_checks": {
+    "comparison": "--smoke: horizon 1, one seed, two laws, three algorithms; sample-SD reporting also exercised",
+    "controlled": "uniform, BQFS/QFS, seed 0, horizon 1, three checkpoints, one short evaluation episode"
+  },
+  "full_paper_experiments_rerun_for_publication": false,
+  "raw_results_included": false,
+  "intended_github_owner": "huachengxiu",
+  "remote_repository_created": false
+}
