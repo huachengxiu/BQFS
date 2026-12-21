@@ -79,7 +79,7 @@ Run several algorithms sequentially:
 python -m benchmarks.train --algo bqfs,qfs,q_learning,cppo,qsm,ppo,sac,td3 --env-id cheetah-run --seed 0
 ```
 
-Supported task tables include `cheetah-run`, `walker-run`, `quadruped-run`, `humanoid-walk`, and `trading`. CSV `mode` selects a row such as `top`, `second`, or `third`; it does not select a backend. Default CSVs retain the original irregular-sampling settings and training budgets.
+Supported task tables include `cheetah-run`, `walker-run`, `quadruped-run`, and `humanoid-walk`. CSV `mode` selects a row such as `top`, `second`, or `third`; it does not select a backend. Default CSVs retain the original irregular-sampling settings and training budgets.
 
 | Option | Meaning |
 | --- | --- |
@@ -95,8 +95,6 @@ Supported task tables include `cheetah-run`, `walker-run`, `quadruped-run`, `hum
 | `--increment-modeling` | Reward-increment variant for SB3 baselines |
 
 The previous underscore spellings such as `--env_id` and `--total_timesteps` remain accepted. PPO/CPPO complete rollout batches, so the executed transition count can exceed a requested budget.
-
-For Trading, provide the processed NPZ files using `--train-data` and `--eval-data`, or place them under `data/trading/processed_data/`. They are not distributed here. `--eval-range Q3_2025` is the default Trading evaluation selection. The control migration has been validated on DMC; a full Trading run requires those datasets.
 
 ## Outputs and evaluation
 
