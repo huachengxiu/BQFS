@@ -2,14 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
-import math
 import re
 
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-from matplotlib.collections import LineCollection
-from matplotlib.lines import Line2D
 import gymnasium as gym
 from gymnasium import spaces
 
@@ -17,14 +13,9 @@ from .base import ContinuousEnv
 from data.trading.config import (
     GROUPS,
     NY_TZ,
-    PRICE_SCALE,
     SESSION_MIN_PER_DAY,
     SESSION_START_HHMM,
-    ticker_label,
 )
-
-
-MIN_FRAC_PLOT = 0.06
 
 
 def _parse_eval_range_ny(range_str: str) -> tuple[str, str]:
@@ -156,8 +147,6 @@ class TradingContinuousEnv(ContinuousEnv):
     - Data is 1-minute (physic_dt=1) grid => we quantize dt to integer minute steps.
     """
 
-    metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 10}
-
     def __init__(
         self,
         *,
@@ -174,7 +163,7 @@ class TradingContinuousEnv(ContinuousEnv):
         max_trade_fraction: float = 0.25,  # max fraction of capital traded per step per asset (via action)
         transaction_cost: float = 1e-3,  # fraction of traded notional
         position_limit_fraction: float = 1.0,  # clamp |position_value| <= position_limit_fraction * init_capital
-        # Render
+        # Retained for callers that explicitly pass render_mode=None.
         render_mode: Optional[str] = None,
         # ContinuousEnv time config (units = minutes)
         time_sampling: str = "uniform",  # "uniform" or "irregular"
@@ -190,6 +179,9 @@ class TradingContinuousEnv(ContinuousEnv):
         eval_range: Optional[str] = None,
         eval_cycle_tickers: bool = True,
     ):
+        if render_mode is not None:
+            raise ValueError("TradingContinuousEnv does not support rendering.")
+
         if npz_path is not None:
             timestamps0, tickers0, features0, lags0 = _load_npz(npz_path)
             timestamps = timestamps0
@@ -269,24 +261,6 @@ class TradingContinuousEnv(ContinuousEnv):
 
         # Price/feature tensor for the chosen tickers in the episode: [G, Te, 23]
         self.X = np.zeros((self.n_groups, self.episode_points, 23), dtype=np.float32)
-
-        # Episode timestamps (same slice for all groups)
-        self._ts_ep_utc: List[np.ndarray] = [None] * self.n_groups
-
-        # Trade log (per group) for rendering: (t_idx, shares_delta, price)
-        self._trade_log: List[List[Tuple[int, float, float]]] = [
-            [] for _ in range(self.n_groups)
-        ]
-
-        # Rendering
-        self.render_mode = render_mode
-        self._fig = None
-        self._axs = None
-        self._price_lines = None
-        self._cursor_lines = None
-        self._buy_scatters = None
-        self._sell_scatters = None
-        self._info_titles = None
 
         # ContinuousEnv config (in minutes)
         # Episode has episode_points observations => episode_points-1 transitions.
@@ -377,7 +351,6 @@ class TradingContinuousEnv(ContinuousEnv):
         self.positions_shares[:] = 0.0
         self.past_actions[:] = 0.0
         self.past_rewards[:] = 0.0
-        self._trade_log = [[], [], [], []]
 
         # Choose a shared episode window for all groups
         force_episode_index = None
@@ -394,15 +367,11 @@ class TradingContinuousEnv(ContinuousEnv):
 
         self._chosen_spec = spec
 
-        # Precompute shared timestamp slice once
-        ts_ep = self._ts_utc[spec.start_idx : spec.end_idx_exclusive].to_numpy()
-
-        # Reset episode state/logs
+        # Reset episode state
         self.capital = float(self.init_capital)
         self.positions_shares[:] = 0.0
         self.past_actions[:] = 0.0
         self.past_rewards[:] = 0.0
-        self._trade_log = [[] for _ in range(self.n_groups)]
 
         # For each group, pick a ticker, but reuse the same spec window
         for group_idx, group_name in enumerate(self.groups):
@@ -423,9 +392,6 @@ class TradingContinuousEnv(ContinuousEnv):
             self.X[group_idx, :, :] = self.features_all[
                 array_idx, spec.start_idx : spec.end_idx_exclusive, :
             ].astype(np.float32)
-
-            # All groups share the same episode dates
-            self._ts_ep_utc[group_idx] = ts_ep
 
         # Advance deterministic schedule
         if self._eval_spec_indices is not None:
@@ -452,10 +418,6 @@ class TradingContinuousEnv(ContinuousEnv):
                 for i in range(self.n_groups)
             ],
         }
-
-        # Reset rendering if needed
-        if self._fig is not None and (self.render_mode in ("human", "rgb_array")):
-            self._reset_render_episode()
 
         return obs, info
 
@@ -524,17 +486,6 @@ class TradingContinuousEnv(ContinuousEnv):
         self.past_rewards = np.roll(self.past_rewards, shift=-1)
         self.past_rewards[-1] = reward
 
-        # Trade log (per group) for rendering
-        for i in range(self.n_groups):
-            if actual_shares_delta[i] != 0.0:
-                self._trade_log[i].append(
-                    (
-                        self._t_idx,
-                        float(actual_shares_delta[i]),
-                        float(current_price[i]),
-                    )
-                )
-
         # Advance index
         self._t_idx = int(next_idx)
 
@@ -584,294 +535,3 @@ class TradingContinuousEnv(ContinuousEnv):
             dtype=np.float32,
         )
         return obs
-
-    def render(self, mode: Optional[str] = None):
-        mode = mode or self.render_mode or "human"
-        if mode not in ("human", "rgb_array"):
-            return None
-
-        if self._fig is None:
-            self._init_render()
-
-        # Update cursor + trade sticks + text
-        last_trade_summaries = []
-        for i in range(self.n_groups):
-            ax = self._axs[i]
-            cur_x = int(self._t_idx)
-
-            # Cursor line
-            self._cursor_lines[i].set_xdata([cur_x, cur_x])
-
-            # Build vertical stick for buy/sell
-            trades = self._trade_log[i]
-            if len(trades) == 0:
-                self._buy_sticks[i].set_segments([])
-                self._sell_sticks[i].set_segments([])
-                last_trade = None
-            else:
-                ymin, ymax = self._y_lims[i]
-                y_range = max(1e-6, float(ymax - ymin))
-                stick_max_len = 0.25 * y_range  # 25% of the range
-                max_shares_plot = float(self._max_shares_plot[i])
-
-                buy_segments = []
-                sell_segments = []
-                last_trade = trades[-1]
-
-                for t_idx, shares_delta, price in trades:
-                    t_idx = int(t_idx)
-                    shares_delta = float(shares_delta)
-                    price_dollars = float(price) * float(PRICE_SCALE)
-
-                    # Calculate stick length
-                    frac = min(1.0, abs(shares_delta) / max(1e-6, max_shares_plot))
-                    L = stick_max_len * max(frac, MIN_FRAC_PLOT)
-
-                    # Anchor stick at trade price, extend up for buy and down for sell
-                    if shares_delta > 0:
-                        buy_segments.append(
-                            [(t_idx, price_dollars), (t_idx, price_dollars + L)]
-                        )
-                    elif shares_delta < 0:
-                        sell_segments.append(
-                            [(t_idx, price_dollars), (t_idx, price_dollars - L)]
-                        )
-
-                self._buy_sticks[i].set_segments(buy_segments)
-                self._sell_sticks[i].set_segments(sell_segments)
-
-            # Per-panel text (position + last trade)
-            current_price = float(self.X[i, self._t_idx, 0] * float(PRICE_SCALE))
-            num_shares = float(self.positions_shares[i])
-
-            if last_trade is None:
-                last_str = "___"
-                last_summary = f"{self.groups[i]}: ___"
-            else:
-                last_t, last_shares_delta, last_price = last_trade
-                last_shares_delta = float(last_shares_delta)
-                last_price = float(last_price) * PRICE_SCALE
-                side = "BUY" if last_shares_delta > 0 else "SELL"
-                last_shares_quantity = abs(last_shares_delta)
-                last_str = (
-                    f"{side} {last_shares_quantity:.2f} share at ${last_price:.2f}"
-                )
-                last_summary = f"{self.groups[i]}: {side} {last_shares_quantity:.2f} shares at ${last_price:.2f}"
-            txt = (
-                f"shares={num_shares:.2f}; price=${current_price:.2f}\n{last_str}"
-            ).replace("$", r"\$")
-            self._info_titles[i].set_text(txt)
-            last_trade_summaries.append(last_summary.replace("$", r"\$"))
-
-            # Keep view stable and clean
-            ax.set_xlim(*self._x_lim)
-            ax.set_ylim(*self._y_lims[i])
-
-        # Global title + info strip
-        PnL_total = float(self.capital - self.init_capital)
-        PnL_total_dollar = PnL_total * float(PRICE_SCALE)
-        capital_dollar = self.capital * float(PRICE_SCALE)
-
-        suptitle_txt = (
-            f"Capital=${capital_dollar:,.0f}    |   PnL=${PnL_total_dollar:,.0f}"
-            + f"    |   t={self._t_idx}/{self.episode_points-1}"
-        ).replace("$", r"\$")
-        self._fig.suptitle(suptitle_txt, fontsize=12)
-
-        self._global_info_text.set_text(" | ".join(last_trade_summaries))
-
-        self._fig.canvas.draw()
-
-        if mode == "rgb_array":
-            buf = np.asarray(self._fig.canvas.buffer_rgba())
-            img = np.asarray(buf[:, :, :3], dtype=np.uint8).copy()
-            return img
-
-        plt.pause(0.01)
-        return None
-
-    def _panel_title_left(self, i: int) -> str:
-        ticker = self._chosen_tickers[i] if self._chosen_tickers[i] else "?"
-        group = self.groups[i]
-        spec = self._chosen_specs[i]
-        return f"{group}: {ticker_label(ticker)}\n{spec.start_date_ny} → {spec.end_date_ny}"
-
-    def _episode_price_xy(self, i: int):
-        x = np.arange(self.episode_points, dtype=np.int32)
-        price = (self.X[i, :, 0] * float(PRICE_SCALE)).astype(np.float32)
-        return x, price
-
-    def _compute_y_lims(self, price: np.ndarray):
-        pmin = float(np.nanmin(price))
-        pmax = float(np.nanmax(price))
-        margin = 0.06 * max(1e-6, (pmax - pmin))
-        return pmin - margin, pmax + margin
-
-    def _apply_episode_to_axes(
-        self,
-        i: int,
-        *,
-        create_artists: bool,
-        LineCollection,
-    ):
-        """
-        Common logic used by both _init_render and _reset_render_episode.
-        - create_artists=True: create lines/sticks/titles and append to lists
-        - create_artists=False: update existing artists in-place
-        """
-        ax = self._axs[i]
-        self._x_lim = (0, int(self.episode_points - 1))
-
-        x, price = self._episode_price_xy(i)
-        ymin, ymax = self._compute_y_lims(price)
-
-        if create_artists:
-            # Price line
-            (ln,) = ax.plot(x, price, linewidth=1.5, alpha=0.9)
-            self._price_lines.append(ln)
-
-            # Cursor
-            cur_ln = ax.axvline(self._t_idx, linestyle="--", linewidth=1.0, alpha=0.8)
-            self._cursor_lines.append(cur_ln)
-
-            # Stick collections
-            buy_lc = LineCollection([], linewidths=1.2, alpha=0.95)
-            buy_lc.set_color("#2ca02c")
-            buy_lc.set_zorder(5)
-            ax.add_collection(buy_lc)
-            self._buy_sticks.append(buy_lc)
-
-            sell_lc = LineCollection([], linewidths=1.2, alpha=0.95)
-            sell_lc.set_color("#d62728")
-            sell_lc.set_zorder(5)
-            ax.add_collection(sell_lc)
-            self._sell_sticks.append(sell_lc)
-
-            # Titles (left = static, right = live info)
-            ax.set_title(self._panel_title_left(i), loc="left", pad=10)
-            info_txt = ax.set_title("", loc="right", pad=10)
-            self._info_titles.append(info_txt)
-
-            # Labels / cosmetics
-            ax.set_xlabel("minutes")
-            ax.set_ylabel("price ($)")
-            ax.grid(True, alpha=0.25)
-        else:
-            # Update existing artists
-            self._price_lines[i].set_data(x, price)
-            self._cursor_lines[i].set_xdata([0, 0])
-            self._buy_sticks[i].set_segments([])
-            self._sell_sticks[i].set_segments([])
-            if self._info_titles[i] is not None:
-                self._info_titles[i].set_text("")
-            ax.set_title(self._panel_title_left(i), loc="left", pad=10)
-
-        # Apply stable limits
-        if create_artists:
-            self._y_lims.append((ymin, ymax))
-        else:
-            self._y_lims[i] = (ymin, ymax)
-
-        ax.set_xlim(*self._x_lim)
-        ax.set_ylim(ymin, ymax)
-
-        # For trade stick plotting, also calculate max shares purchasable
-        max_notional_plot = float(self.max_trade_fraction * self.init_capital)
-        min_price_units = float(np.nanmin(self.X[i, :, 0]))
-        max_shares_plot = max_notional_plot / max(1e-6, min_price_units)
-
-        if create_artists:
-            if not hasattr(self, "_max_shares_plot") or self._max_shares_plot is None:
-                self._max_shares_plot = []
-            self._max_shares_plot.append(max_shares_plot)
-        else:
-            self._max_shares_plot[i] = max_shares_plot
-
-    def _init_render(self):
-        plt.style.use("seaborn-v0_8-darkgrid")
-
-        # Create panels
-        ncols = int(math.ceil(math.sqrt(self.n_groups)))
-        nrows = int(math.ceil(self.n_groups / ncols))
-        self._fig, axs = plt.subplots(nrows, ncols, figsize=(7 * ncols, 4 * nrows))
-        axs = np.array(axs).reshape(-1)
-        self._axs = axs.tolist()
-
-        # Hide unused axes
-        for j in range(self.n_groups, len(self._axs)):
-            self._axs[j].set_visible(False)
-
-        self._price_lines = []
-        self._cursor_lines = []
-        self._buy_sticks = []
-        self._sell_sticks = []
-        self._info_titles = []
-
-        self._x_lim = (0, int(self.episode_points - 1))
-        self._y_lims = []
-
-        # Legend handles
-        buy_handle = Line2D([0], [0], color="#2ca02c", lw=2.0, label="Buy (up stick)")
-        sell_handle = Line2D(
-            [0], [0], color="#d62728", lw=2.0, label="Sell (down stick)"
-        )
-        price_handle = Line2D([0], [0], color="black", lw=1.5, alpha=0.9, label="Price")
-
-        for i in range(self.n_groups):
-            self._apply_episode_to_axes(
-                i, create_artists=True, LineCollection=LineCollection
-            )
-
-        self._legend = self._fig.legend(
-            handles=[price_handle, buy_handle, sell_handle],
-            loc="upper center",
-            ncol=3,
-            framealpha=0.2,
-            fontsize=9,
-            bbox_to_anchor=(0.5, 0.94),
-        )
-
-        self._global_info_text = self._fig.text(
-            0.5, 0.02, "", ha="center", va="bottom", fontsize=10, alpha=0.9
-        )
-
-        self._fig.tight_layout(rect=[0, 0.06, 1, 0.86])
-
-    def _reset_render_episode(self):
-        """
-        Refresh all render artists to reflect the newly sampled episode (self.X, tickers, specs).
-        Only call if self._fig is not None.
-        """
-
-        self._x_lim = (0, int(self.episode_points - 1))
-
-        for i in range(self.n_groups):
-            self._apply_episode_to_axes(
-                i, create_artists=False, LineCollection=LineCollection
-            )
-
-        if self._global_info_text is not None:
-            self._global_info_text.set_text("")
-
-        try:
-            self._fig.tight_layout(rect=[0, 0.06, 1, 0.86])
-        except Exception:
-            pass
-
-        self._fig.canvas.draw_idle()
-
-    def close(self):
-        if self._fig is not None:
-            plt.close(self._fig)
-            self._fig = None
-            self._axs = None
-            self._price_lines = None
-            self._cursor_lines = None
-            self._buy_sticks = None
-            self._sell_sticks = None
-            self._info_titles = None
-            self._global_info_text = None
-            self._x_lim = None
-            self._y_lims = None
-
-        super().close()
