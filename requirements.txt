@@ -1,2 +1,12 @@
+# Neural control benchmarks: tested with Python 3.10.
 numpy==1.26.4
-matplotlib==3.8.4
+torch==2.7.1
+gymnasium==1.1.1
+stable-baselines3==2.7.1
+dm-env==1.6
+dm-control==1.0.10
+mujoco==2.3.6
+pandas==2.3.3
+matplotlib==3.9.4
+tensorboard==2.20.0
+tqdm==4.67.1

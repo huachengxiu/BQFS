@@ -6,7 +6,7 @@ The filename and the helper name `dcs_z_value` retain a historical name. The reg
 
 ## Run the paper protocol
 
-Run these commands from the repository root after installing the root `requirements.txt`. The experiment is CPU-only and needs NumPy and Matplotlib; it does not require MuJoCo, PyTorch or a GPU.
+Run these commands from the repository root after installing the root `requirements-lq.txt`. The experiment is CPU-only and needs NumPy and Matplotlib; it does not require MuJoCo, PyTorch or a GPU.
 
 ```bash
 python comparison_uniform_irregular/lq_qfs_dcs_cqsm.py --mode both --dt 0.1 --total-time 10000 --episode-time 0 --lambda-base 0.1 --state-clip inf --action-clip inf --seeds 5 --n-eval 300 --tau 0.05 --critic-lr 0.01 --actor-lr 0.01 --sigma-a 5 --sigma-q-floor 0.2 --seed 0 --no-plot --output-dir outputs/comparison_uniform_irregular

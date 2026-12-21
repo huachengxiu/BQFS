@@ -1,109 +1,155 @@
-# BQFS-LQ
+# BQFS
 
-CPU-only research code for the two linear-quadratic control studies accompanying **Bayesian-Regularized Q-Flow for Continuous-Time Score-Based Reinforcement Learning**, by Chengxiu Hua, Yu Zhang and Yushun Tang.
+Code for **Bayesian-Regularized Q-Flow for Continuous-Time Score-Based Reinforcement Learning**, by Chengxiu Hua, Yu Zhang and Yushun Tang.
 
-The experiments require only NumPy and Matplotlib. MuJoCo, PyTorch and a GPU are not required.
+This repository contains the neural control benchmarks for BQFS and QFS, six comparison algorithms, and the two existing linear-quadratic (LQ) studies. The control framework is adapted from [mpnguyen2/ct-rl](https://github.com/mpnguyen2/ct-rl).
 
-## Experiments
+## Algorithm organization
 
-| Manuscript study | Code directory | Algorithms | State propagation | Main reward metric |
+Algorithms are selected by name. A registry dispatches them to the training backend that implements their API; time formulation is separate metadata.
+
+| Algorithm | Purpose | Time formulation | Training backend | Implementation |
 | --- | --- | --- | --- | --- |
-| Comparison under uniform and irregular sampling | [`comparison_uniform_irregular`](comparison_uniform_irregular/README.md) | QFS, BQFS, CQSM | One Euler–Maruyama step per decision | Cumulative physical-time average reward during training |
-| Controlled holding-time sensitivity study | [`controlled_holding_time`](controlled_holding_time/README.md) | QFS, BQFS | Exact held-action state transition | Independent evaluation of the final learned policy with its parameters fixed |
+| BQFS | Bayesian-regularized Q-flow | Continuous | `native` | [`algorithms/bqfs.py`](algorithms/bqfs.py) |
+| QFS | Q-flow baseline with adaptive time normalization | Continuous | `native` | [`algorithms/qfs.py`](algorithms/qfs.py) |
+| q-Learning | Continuous-time baseline | Continuous | `native` | [`algorithms/q_learning.py`](algorithms/q_learning.py) |
+| CPPO | Continuous-time PPO baseline | Continuous | `native` | [`algorithms/cppo.py`](algorithms/cppo.py) |
+| QSM | Discrete-time score-matching baseline | Discrete | `native` | [`algorithms/qsm.py`](algorithms/qsm.py) |
+| PPO | PPO baseline | Discrete | `sb3` | Stable-Baselines3 |
+| SAC | SAC baseline | Discrete | `sb3` | Stable-Baselines3 |
+| TD3 | TD3 baseline | Discrete | `sb3` | Stable-Baselines3 |
 
-The two studies use the same scalar stochastic LQ task but have different protocols. Their rewards should be interpreted separately. The original uniform/irregular comparison is not mean-matched and uses different algorithm seeds. The controlled study uses five equal-mean holding-time laws and paired random streams.
+`native` means the project supplies the models, buffers, optimizers and callbacks. Its transition API includes timestamps, but each algorithm decides whether to use them. QSM uses its discrete Bellman update on this backend. `sb3` uses Stable-Baselines3 models, vector environments and callbacks. Both backends share the same command-line entry point, configuration layout and run metadata.
 
-## Installation
-
-Use **64-bit Python 3.11 or 3.12**. In a terminal at the repository root:
-
-```bash
-python -m venv .venv
+```text
+algorithms/             BQFS, QFS and native baselines; algorithm registry
+runners/                native/SB3 execution adapters and shared configuration
+common/                 buffers, schedules, callbacks and utilities
+models/                 actor, critic and diffusion components
+environment/            DMC and Trading environments
+benchmarks/train.py     unified training entry point
+benchmarks/evaluate.py  evaluate saved model weights
+benchmarks/hyperparams/ one CSV per algorithm
+tests/                  unit and short end-to-end control tests
+comparison_uniform_irregular/  existing LQ comparison study
+controlled_holding_time/       existing LQ holding-time study
 ```
 
-Activate the environment on Windows PowerShell:
+## Install control benchmarks
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Or on Linux/macOS:
+Use Python **3.10** for the tested MuJoCo 2.3.6 / dm-control 1.0.10 combination. From the repository root:
 
 ```bash
-source .venv/bin/activate
-```
-
-Install the pinned dependencies:
-
-```bash
+conda create -n bqfs python=3.10 -y
+conda activate bqfs
 python -m pip install -r requirements.txt
 ```
 
-The copy of `requirements.txt` inside `controlled_holding_time` is retained because the controlled experiment includes it in the recorded source-code hashes.
+The requirement file pins the direct dependencies used for local validation. For CUDA, install the corresponding PyTorch 2.7.1 build for your machine before installing the remaining requirements. For training without rendering on a headless server:
 
-## Short verification
+```bash
+export MUJOCO_GL=disable
+export MPLBACKEND=Agg
+```
+
+For LQ-only use, the existing lightweight setup remains available in [`requirements-lq.txt`](requirements-lq.txt), using Python 3.11 or 3.12. See the [LQ experiment guide](docs/lq_experiments.md).
+
+## Train
+
+List the algorithms and their backends:
+
+```bash
+python -m benchmarks.train --list-algorithms
+```
+
+Run BQFS with its `top` CSV configuration:
+
+```bash
+python -m benchmarks.train --algo bqfs --env-id cheetah-run --seed 0 --device cpu
+```
+
+Run QFS or QSM through the same entry point:
+
+```bash
+python -m benchmarks.train --algo qfs --env-id walker-run --seed 0
+python -m benchmarks.train --algo qsm --env-id cheetah-run --seed 0
+```
+
+Run several algorithms sequentially:
+
+```bash
+python -m benchmarks.train --algo bqfs,qfs,q_learning,cppo,qsm,ppo,sac,td3 --env-id cheetah-run --seed 0
+```
+
+Supported task tables include `cheetah-run`, `walker-run`, `quadruped-run`, `humanoid-walk`, and `trading`. CSV `mode` selects a row such as `top`, `second`, or `third`; it does not select a backend. Default CSVs retain the original irregular-sampling settings and training budgets.
+
+| Option | Meaning |
+| --- | --- |
+| `--algo` / `--algos` | One algorithm or comma-separated names |
+| `--mode`, `--eval-mode` | Training/evaluation CSV row; evaluation defaults to the training row |
+| `--seed`, `--device` | Random seed and `auto`, `cpu`, `cuda`, or `mps` device |
+| `--total-timesteps` | Override the CSV transition budget |
+| `--n-envs` | Override the training vector-environment size |
+| `--n-eval-episodes` | Evaluation episode count (Trading quarter selection may override it) |
+| `--hyperparams-dir` | Use alternative per-algorithm CSV files |
+| `--log-root`, `--save-root` | Default to `outputs/logs` and `outputs/models` |
+| `--smoke` | Small networks, 4-step episodes, 32 transitions, early optimizer updates and evaluation |
+| `--increment-modeling` | Reward-increment variant for SB3 baselines |
+
+The previous underscore spellings such as `--env_id` and `--total_timesteps` remain accepted. PPO/CPPO complete rollout batches, so the executed transition count can exceed a requested budget.
+
+For Trading, provide the processed NPZ files using `--train-data` and `--eval-data`, or place them under `data/trading/processed_data/`. They are not distributed here. `--eval-range Q3_2025` is the default Trading evaluation selection. The control migration has been validated on DMC; a full Trading run requires those datasets.
+
+## Outputs and evaluation
+
+Each backend writes an algorithm/task/mode/seed/run directory. `run.json` records resolved settings, backend, time formulation, package versions and dataset locations. Logs include `progress.csv`, `progress.json`, TensorBoard events and `eval/evaluations.npz`. Models include periodic checkpoints, `best_model/` and a final model.
+
+Evaluate a model directory containing `run.json`:
+
+```bash
+python -m benchmarks.evaluate --run-dir outputs/models/bqfs/cheetah-run/top/seed_0/RUN_DIRECTORY --episodes 10 --device cpu
+```
+
+Use `--checkpoint PATH` for a particular checkpoint. Use `--eval-data PATH` when moving a Trading run between machines. Native `.pth` files contain model weights for inference; they do not contain optimizer, replay or adaptive-statistic state for exact training resumption. SB3 files use its `.zip` format; replay buffers are not saved separately by this runner.
+
+For SB3 baselines, fixed gamma uses the inherited conversion `gamma ** (dt / dt_default)`. Native algorithms retain their own time/discount rules. Evaluation returns are sums of environment rewards; they are not automatically normalized by physical duration. Compare algorithms under matching environment and evaluation settings. Diffusion actors retain their original sampler behavior, so the `deterministic` evaluation flag does not imply a fully deterministic diffusion trajectory.
+
+## Verification
+
+Run unit tests and short DMC integrations for all eight algorithms:
+
+```bash
+python run_rl_smoke_checks.py
+```
+
+Run a short training batch and retain its outputs:
+
+```bash
+python -m benchmarks.train --algo bqfs,qfs,q_learning,cppo,qsm,ppo,sac,td3 --smoke --device cpu
+```
+
+Run the existing LQ tests and short pipelines:
 
 ```bash
 python run_smoke_checks.py
 ```
 
-This runs 17 unit tests, a short legacy comparison, its sample-SD reporting check, and two short controlled-study jobs. Temporary outputs are removed afterward. These checks exercise the software pipeline; they do not rerun the full paper experiments or establish the paper's performance results.
+These are software checks, not full training runs or evidence of convergence or paper performance. The smoke preset deliberately changes network sizes, warm-up, episode length and training budget.
 
-To run the test suites separately, use separate Python invocations:
+## Existing LQ studies
 
-```bash
-python -m unittest discover -s comparison_uniform_irregular -p "test_*.py" -v
-python -m unittest discover -s controlled_holding_time -p "test_*.py" -v
-```
+The two LQ study directories and their source-provenance records are retained. Their protocols and dependencies are separate from the neural DMC benchmarks:
 
-## Run the original comparison
+- [Uniform/irregular comparison](comparison_uniform_irregular/README.md)
+- [Controlled holding-time study](controlled_holding_time/README.md)
+- [Combined LQ installation and reproduction guide](docs/lq_experiments.md)
 
-```bash
-python comparison_uniform_irregular/lq_qfs_dcs_cqsm.py --mode both --no-plot --output-dir outputs/comparison_uniform_irregular
-python comparison_uniform_irregular/report_results.py --input-dir outputs/comparison_uniform_irregular
-```
+## Migration and attribution
 
-The first command uses the full default physical horizon of 10000, five seeds, base interval 0.1, fixed action temperature 0.1 and uncertainty floor 0.2. `both` selects `uniform` and `irregular_fixed_lambda`. Do not replace it with the compatibility mode `irregular`, which changes the action temperature.
+The native framework, DMC/Trading wrappers and baseline infrastructure derive from [CT-RL](https://github.com/mpnguyen2/ct-rl). PPO, SAC and TD3 use [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3).
 
-The training runner is preserved byte for byte. Its historical summary includes population SD and variance. For the corrected paper reporting, the separate helper computes **sample SD (`ddof=1`)** from the raw curves, writes JSON/CSV and plots the corresponding bands. It never overwrites the raw results. A single seed has no estimable sample SD and is reported as `null`.
+The local source modules `bats_qsm.py` / `BATSQSM` and `ct_qsm_atn.py` / `CTQSMATN` were renamed to `bqfs.py` / `BQFS` and `qfs.py` / `QFS`. Their training-update formulas are preserved. Diffusion support modules now have descriptive filenames. Historical logs, checkpoints, datasets, reports and machine-specific batch launchers are excluded.
 
-See the [comparison protocol](comparison_uniform_irregular/README.md) for all settings, the six-bin time distribution and seed construction.
+The migration also fixes execution plumbing: native network initialization is seeded before model construction, vector replay storage no longer overwrites reset observations, callback frequencies count transitions correctly, late log fields are preserved, and native runs save a final model. Inactive legacy CSV fields are removed instead of silently ignored; supported CPPO boolean/interval settings and SAC policy initialization are parsed explicitly.
 
-## Run the controlled study
-
-Inspect the frozen protocol without training:
-
-```bash
-python controlled_holding_time/run_experiments.py --describe-only
-```
-
-Run all 50 jobs: two algorithms, five holding-time laws and five seeds:
-
-```bash
-python controlled_holding_time/run_experiments.py --output-dir outputs/controlled_holding_time --workers 4
-```
-
-Resume by rerunning the same command with `--resume`. Regenerate the summaries without training:
-
-```bash
-python controlled_holding_time/summarize.py --output-dir outputs/controlled_holding_time
-```
-
-Use a new output directory if changing the protocol or core source files. The controlled experiment saves a manifest, per-run diagnostics, parameter checkpoints, independent policy evaluations and reports. Full runs may take appreciable CPU time; worker count controls parallel training jobs.
-
-See the [controlled protocol](controlled_holding_time/README.md) for all five distributions, exact state propagation, reward integration, evaluation windows and failure handling.
-
-## Interpreting the controlled metrics
-
-- Evaluation uses the final learned policy. Its parameters stay fixed during new evaluation rollouts, while states and sampled actions continue to change.
-- The matched law is the same holding-time distribution used for training, sampled with separate evaluation streams. A common-uniform evaluation is also saved.
-- Q-function and action-gradient MSE are measured against the analytic continuous-time optimum on a fixed grid. They include policy and finite-holding-time mismatch and are not pure current-policy critic errors.
-- The uncertainty floor is 0.2 and `sigma_A=5`, giving `z >= 0.0032`. In the completed paper runs, the floor was active throughout; those results assess fixed-floor regularization and do not isolate benefits from online uncertainty adaptation.
-
-The `rare_long` scheme is a finite mixture, abbreviated **RLI** when short plot labels are needed. It is not a power-law heavy-tailed distribution.
-
-## Provenance and scope
-
-[`docs/source_provenance.json`](docs/source_provenance.json) records the original relative file names, source hashes and controlled-study configuration. All four core files in the controlled study match the manifest of the completed paper experiments. The original comparison runner is unchanged; publication reporting is provided separately.
-
-Raw result directories, manuscript sources, editorial documents, local machine metadata and credentials are outside this repository. The code can regenerate results using the documented protocols.
+[`docs/rl_source_provenance.json`](docs/rl_source_provenance.json) records the source-to-destination mapping and source hashes. Existing LQ provenance remains in [`docs/source_provenance.json`](docs/source_provenance.json).

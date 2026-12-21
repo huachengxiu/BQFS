@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-21",
+  "python": "3.10.20",
+  "platform": "macOS arm64",
+  "device": "cpu",
+  "checks": [
+    {
+      "command": "python run_rl_smoke_checks.py",
+      "result": "passed",
+      "tests": 30
+    },
+    {
+      "command": "python run_smoke_checks.py",
+      "result": "passed",
+      "tests": 17,
+      "includes": "Existing LQ comparison and controlled-study short pipelines"
+    },
+    {
+      "command": "python -m benchmarks.train --algo bqfs,qfs,q_learning,cppo,qsm,ppo,sac,td3 --smoke --device cpu",
+      "result": "passed",
+      "transitions_per_algorithm": 32
+    },
+    {
+      "check": "Native training-update AST compared with source modules",
+      "result": "identical for bqfs, qfs, q_learning, cppo and qsm"
+    },
+    {
+      "check": "Existing LQ Python sources and protocol data",
+      "result": "unchanged"
+    }
+  ],
+  "integration_coverage": {
+    "algorithms": [
+      "bqfs",
+      "qfs",
+      "q_learning",
+      "cppo",
+      "qsm",
+      "ppo",
+      "sac",
+      "td3"
+    ],
+    "task": "cheetah-run",
+    "train_envs": 2,
+    "eval_envs": 1,
+    "transitions": 32,
+    "evaluation_steps": [
+      16,
+      32
+    ],
+    "verified": [
+      "optimizer losses",
+      "periodic checkpoints",
+      "best model",
+      "final model",
+      "run metadata",
+      "inference reload",
+      "finite evaluation returns"
+    ]
+  },
+  "limits": [
+    "No full-budget convergence or paper-result reproduction.",
+    "Trading requires external processed NPZ data and was not run end to end.",
+    "Local checks used the existing Conda environment; GitHub Actions validates fresh dependency installation."
+  ]
+}
