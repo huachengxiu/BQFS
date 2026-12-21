@@ -1,8 +1,6 @@
 # BQFS
 
-Code for **Bayesian-Regularized Q-Flow for Continuous-Time Score-Based Reinforcement Learning**, by Chengxiu Hua, Yu Zhang and Yushun Tang.
-
-This repository contains the neural control benchmarks for BQFS and QFS, six comparison algorithms, and the two existing linear-quadratic (LQ) studies. The control framework is adapted from [mpnguyen2/ct-rl](https://github.com/mpnguyen2/ct-rl).
+This repository contains the neural control benchmarks for BQFS and QFS, six comparison algorithms, and the two existing linear-quadratic (LQ) studies.
 
 ## Algorithm organization
 
