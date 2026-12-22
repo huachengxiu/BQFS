@@ -60,7 +60,6 @@
   },
   "limits": [
     "No full-budget convergence or paper-result reproduction.",
-    "Trading requires external processed NPZ data and was not run end to end.",
     "Local checks used the existing Conda environment; GitHub Actions validates fresh dependency installation."
   ]
 }

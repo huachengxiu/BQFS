@@ -14,9 +14,9 @@ def run(config):
     spec = get_algorithm(config.algo)
     log_dir, save_dir = prepare_output(config)
     with ExitStack() as resources:
-        train_env = make_sb3_env(config.env_id, config.train_env, config.seed, config.train_data, log_dir / "train")
+        train_env = make_sb3_env(config.env_id, config.train_env, config.seed, log_dir / "train")
         resources.callback(train_env.close)
-        eval_env = make_sb3_env(config.env_id, config.eval_env, config.seed + 1000, config.eval_data, log_dir / "eval")
+        eval_env = make_sb3_env(config.env_id, config.eval_env, config.seed + 1000, log_dir / "eval")
         resources.callback(eval_env.close)
         kwargs = dict(config.algo_kwargs)
         dt = config.train_env.get("dt")

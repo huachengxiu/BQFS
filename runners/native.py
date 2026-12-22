@@ -15,9 +15,9 @@ def run(config):
     with ExitStack() as resources:
         logger.configure(str(log_dir), ["csv", "json", "tensorboard"])
         resources.callback(logger.close)
-        train_env = make_native_env(config.env_id, config.train_env, config.seed, config.train_data)
+        train_env = make_native_env(config.env_id, config.train_env, config.seed)
         resources.callback(train_env.close)
-        eval_env = make_native_env(config.env_id, config.eval_env, config.seed + 1000, config.eval_data)
+        eval_env = make_native_env(config.env_id, config.eval_env, config.seed + 1000)
         resources.callback(eval_env.close)
         algorithm = spec.resolve_algorithm()(
             env=train_env, model=spec.resolve_model(), model_kwargs=config.model_kwargs,

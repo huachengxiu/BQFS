@@ -24,7 +24,7 @@ algorithms/             BQFS, QFS and native baselines; algorithm registry
 runners/                native/SB3 execution adapters and shared configuration
 common/                 buffers, schedules, callbacks and utilities
 models/                 actor, critic and diffusion components
-environment/            DMC and Trading environments
+environment/            DMC environments
 benchmarks/train.py     unified training entry point
 benchmarks/evaluate.py  evaluate saved model weights
 benchmarks/hyperparams/ one CSV per algorithm
@@ -88,7 +88,7 @@ Supported task tables include `cheetah-run`, `walker-run`, `quadruped-run`, and 
 | `--seed`, `--device` | Random seed and `auto`, `cpu`, `cuda`, or `mps` device |
 | `--total-timesteps` | Override the CSV transition budget |
 | `--n-envs` | Override the training vector-environment size |
-| `--n-eval-episodes` | Evaluation episode count (Trading quarter selection may override it) |
+| `--n-eval-episodes` | Evaluation episode count |
 | `--hyperparams-dir` | Use alternative per-algorithm CSV files |
 | `--log-root`, `--save-root` | Default to `outputs/logs` and `outputs/models` |
 | `--smoke` | Small networks, 4-step episodes, 32 transitions, early optimizer updates and evaluation |
@@ -98,7 +98,7 @@ The previous underscore spellings such as `--env_id` and `--total_timesteps` rem
 
 ## Outputs and evaluation
 
-Each backend writes an algorithm/task/mode/seed/run directory. `run.json` records resolved settings, backend, time formulation, package versions and dataset locations. Logs include `progress.csv`, `progress.json`, TensorBoard events and `eval/evaluations.npz`. Models include periodic checkpoints, `best_model/` and a final model.
+Each backend writes an algorithm/task/mode/seed/run directory. `run.json` records resolved settings, backend, time formulation, and package versions. Logs include `progress.csv`, `progress.json`, TensorBoard events and `eval/evaluations.npz`. Models include periodic checkpoints, `best_model/` and a final model.
 
 Evaluate a model directory containing `run.json`:
 
@@ -106,7 +106,7 @@ Evaluate a model directory containing `run.json`:
 python -m benchmarks.evaluate --run-dir outputs/models/bqfs/cheetah-run/top/seed_0/RUN_DIRECTORY --episodes 10 --device cpu
 ```
 
-Use `--checkpoint PATH` for a particular checkpoint. Use `--eval-data PATH` when moving a Trading run between machines. Native `.pth` files contain model weights for inference; they do not contain optimizer, replay or adaptive-statistic state for exact training resumption. SB3 files use its `.zip` format; replay buffers are not saved separately by this runner.
+Use `--checkpoint PATH` for a particular checkpoint. Native `.pth` files contain model weights for inference; they do not contain optimizer, replay or adaptive-statistic state for exact training resumption. SB3 files use its `.zip` format; replay buffers are not saved separately by this runner.
 
 For SB3 baselines, fixed gamma uses the inherited conversion `gamma ** (dt / dt_default)`. Native algorithms retain their own time/discount rules. Evaluation returns are sums of environment rewards; they are not automatically normalized by physical duration. Compare algorithms under matching environment and evaluation settings. Diffusion actors retain their original sampler behavior, so the `deterministic` evaluation flag does not imply a fully deterministic diffusion trajectory.
 

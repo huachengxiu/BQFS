@@ -16,7 +16,6 @@ logs/
 saved_models/
 results/
 wandb/
-data/trading/processed_data/
 *.pth
 *.pt
 *.zip

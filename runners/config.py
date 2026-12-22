@@ -8,12 +8,8 @@ from pathlib import Path
 from algorithms.registry import get_algorithm
 from common.utils import (
     build_save_path, load_native_hyperparams_from_table,
-    load_sb3_hyperparams_from_table, normalize_eval_range, get_eval_episode_count,
+    load_sb3_hyperparams_from_table,
 )
-from data.trading.config import GROUPS, TRAIN_NPZ, EVAL_NPZ
-
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass
@@ -30,8 +26,6 @@ class RunConfig:
     algo_kwargs: dict
     log_kwargs: dict
     n_eval_episodes: int
-    train_data: str
-    eval_data: str
     log_root: str
     save_root: str
     desc: str = ""
@@ -45,10 +39,6 @@ def load_config(args, algo: str) -> RunConfig:
     if args.eval_mode:
         _, evaluation, _, _, _ = loader(algo, args.env_id, args.eval_mode, args.hyperparams_dir)
     n_eval = args.n_eval_episodes
-    if args.env_id.startswith("trading") and args.eval_range:
-        evaluation["eval_range"] = normalize_eval_range(args.eval_range)
-        evaluation["eval_cycle_tickers"] = True
-        n_eval = get_eval_episode_count(evaluation["eval_range"]) * max(map(len, GROUPS.values()))
     if args.total_timesteps is not None:
         total = args.total_timesteps
     if args.n_envs is not None:
@@ -89,8 +79,6 @@ def load_config(args, algo: str) -> RunConfig:
     return RunConfig(
         algo, args.env_id, args.mode, args.seed, args.device, total,
         train, evaluation, model, kwargs, logs, n_eval,
-        args.train_data or str(ROOT / TRAIN_NPZ),
-        args.eval_data or str(ROOT / EVAL_NPZ),
         args.log_root, args.save_root, args.desc,
     )
 

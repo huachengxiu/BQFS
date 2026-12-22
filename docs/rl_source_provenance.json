@@ -53,7 +53,7 @@
       "source": "common/utils.py",
       "destination": "common/utils.py",
       "source_sha256": "5a969b9cc7896700167900f12202fdb4ac64cee6fb7dc5736b00bdb99e7d8d6b",
-      "published_sha256": "8bc32262e30e73dd1d55e86544fa555c2ad0b08e4a6e3e5915edc4903ded2bf8"
+      "published_sha256": "1519ea173c861f5d496441f6d28b2cf727d03e0fbac655bb017645e393b86c36"
     },
     {
       "source": "common/schedules.py",
@@ -108,12 +108,6 @@
       "destination": "environment/vec_env.py",
       "source_sha256": "ed40fe12916b3c88633ba4639b539792635b4cbe27b58ca4f4b627ffeb89f304",
       "published_sha256": "758eca4305edad7c420b427bf7f2d8e559fba9b895003930a8d5bc4ce187d73b"
-    },
-    {
-      "source": "environment/trading_env.py",
-      "destination": "environment/trading_env.py",
-      "source_sha256": "1562b8fa7e8d07d616df52158001e4299146945b68511fc59a53523a7fcd1fae",
-      "published_sha256": "3bf9df20605d2f780df7cf15f5bbaf3634e8582f2a46d9dbd20de46241e6ee61"
     },
     {
       "source": "environment/__init__.py",

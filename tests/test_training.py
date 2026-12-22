@@ -88,7 +88,7 @@ class TestTraining(unittest.TestCase):
         spec = get_algorithm("bqfs")
         parameters = []
         for _ in range(2):
-            env = make_native_env(config.env_id, config.train_env, config.seed, config.train_data)
+            env = make_native_env(config.env_id, config.train_env, config.seed)
             try:
                 model = spec.resolve_algorithm()(env, model=spec.resolve_model(), model_kwargs=dict(config.model_kwargs),
                                                  seed=config.seed, device="cpu", **config.algo_kwargs)
@@ -101,7 +101,7 @@ class TestTraining(unittest.TestCase):
         args = parse_args(["--algo", "qsm", "--smoke", "--device", "cpu", "--n-envs", "2"])
         config = load_config(args, "qsm")
         spec = get_algorithm("qsm")
-        env = make_native_env(config.env_id, config.train_env, config.seed, config.train_data)
+        env = make_native_env(config.env_id, config.train_env, config.seed)
         try:
             algorithm = spec.resolve_algorithm()(env, model=spec.resolve_model(), model_kwargs=config.model_kwargs,
                                                 seed=0, device="cpu", **config.algo_kwargs)
@@ -134,7 +134,7 @@ class TestTraining(unittest.TestCase):
     def test_sb3_slots_have_independent_seeds_and_one_monitor(self):
         from stable_baselines3.common.monitor import Monitor
         with tempfile.TemporaryDirectory() as temp:
-            env = make_sb3_env("cheetah-run", {"dt": 0.01, "n_envs": 2, "max_steps": 4}, 17, None, Path(temp))
+            env = make_sb3_env("cheetah-run", {"dt": 0.01, "n_envs": 2, "max_steps": 4}, 17, Path(temp))
             try:
                 obs = env.reset()
                 self.assertFalse(np.array_equal(obs[0], obs[1]))
